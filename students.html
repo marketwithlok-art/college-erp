@@ -1,0 +1,398 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Students • {{ college.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Students</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+  <a class="btn primary" href="{{ url_for('students_page') }}">Students</a>
+  <a class="btn" href="{{ url_for('payments_page') }}">Payments</a>
+  <a class="btn" href="{{ url_for('reports_page') }}">Reports</a>
+  <a class="btn" href="{{ url_for('collections_analytics_page') }}">Collections &amp; Analytics</a>
+  <a class="btn" href="{{ url_for('settings_page') }}">Settings</a>
+  <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+  <span class="pill">Academic Year: {{ college.academic_year }}</span>
+</nav>
+  </header>
+
+  <main class="container">
+
+  <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+
+    <!-- Folder Sidebar -->
+    <aside class="card" style="width:260px;min-width:240px;">
+      <h3 style="margin:0 0 10px 0;">Folders</h3>
+      <div class="muted" style="font-size:13px;margin-bottom:10px;">Branch / Section wise view</div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <a class="btn {{ 'primary' if view=='active' and not branch and not section else '' }}" href="{{ url_for('students_page', view='active') }}">All Students ({{ counts.all_active }})</a>
+        <a class="btn {{ 'primary' if view=='unassigned' else '' }}" href="{{ url_for('students_page', view='unassigned') }}">Unassigned ({{ counts.unassigned }})</a>
+        <div class="hr"></div>
+        {% for node in folder_tree %}
+          <a class="btn {{ 'primary' if view=='active' and branch==node.name and not section else '' }}" href="{{ url_for('students_page', view='active', branch=node.name) }}">{{ node.name }} ({{ counts[node.name] if node.name in counts else 0 }})</a>
+          {% if node.sections and node.sections|length > 0 %}
+          <div style="padding-left:14px;display:flex;flex-direction:column;gap:8px;">
+            {% for sec in node.sections %}
+              <a class="btn btn-ghost {{ 'primary' if view=='active' and branch==node.name and section==sec.name else '' }}" href="{{ url_for('students_page', view='active', branch=node.name, section=sec.name) }}">{{ sec.name }} ({{ counts[node.name ~ ':' ~ sec.name] if (node.name ~ ':' ~ sec.name) in counts else 0 }})</a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endfor %}
+        <div class="hr"></div>
+        <a class="btn danger {{ 'primary' if view=='removed' else '' }}" href="{{ url_for('students_page', view='removed') }}">Removed / Archived ({{ counts.removed }})</a>
+      </div>
+    </aside>
+
+    <div style="flex:1;min-width:520px;">
+
+<div class="card" style="margin-bottom:14px;">
+  <h3 style="margin:0 0 10px 0;">Bulk Tools (Excel/CSV)</h3>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
+    <a class="btn" href="/export/students_full.csv?view={{ view }}&branch={{ branch }}&section={{ section }}">Export Current Folder (CSV)</a>
+    <a class="btn btn-ghost" href="/export/students_sample.csv">Download Sample CSV</a>
+    <form id="importForm" action="/import/students_full" method="post" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;">
+      <input type="hidden" name="view" value="{{ view }}" />
+      <input type="hidden" name="branch" value="{{ branch }}" />
+      <input type="hidden" name="section" value="{{ section }}" />
+      <label class="btn btn-ghost" style="cursor:pointer;">
+        Choose CSV
+        <input id="csvFile" type="file" name="file" accept=".csv" required style="display:none;">
+      </label>
+      <span id="csvName" class="muted" style="min-width:180px;">No file selected</span>
+      <button type="submit" class="btn">Import CSV</button>
+    </form>
+  </div>
+  <div class="muted" style="margin-top:10px;font-size:13px;">
+    Use the sample CSV format. Student ID is mandatory. Existing Student IDs will be updated; new ones will be added.
+  </div>
+</div>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const file = document.getElementById("csvFile");
+    const name = document.getElementById("csvName");
+    const form = document.getElementById("importForm");
+    if(file){
+      file.addEventListener("change", ()=>{
+        name.textContent = file.files && file.files[0] ? file.files[0].name : "No file selected";
+      });
+    }
+    if(form){
+      form.addEventListener("submit", async (e)=>{
+        e.preventDefault();
+        const fd = new FormData(form);
+        const res = await fetch(form.action, {method:"POST", body:fd});
+        const txt = await res.text();
+        let data = null;
+        try{ data = JSON.parse(txt);}catch(e){}
+        if(res.ok && data && data.ok){
+          alert(`Import complete. Added: ${data.added}, Updated: ${data.updated}, Skipped: ${data.skipped}`);
+          window.location.reload();
+        }else{
+          alert((data && data.error) ? data.error : ("Import failed. " + (txt || "")));
+        }
+      });
+    }
+  });
+</script>
+<section class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div>
+          <h1>Student List</h1>
+          <div class="muted small">Student IDs follow: 2502UG02### (example 2502UG0201 … 2502UG0249)</div>
+        </div>
+        <button class="btn primary" onclick="openModal()">Add Student</button>
+      </div>
+
+      
+      <div class="hr"></div>
+      <div class="row">
+        <div style="flex:1;min-width:240px">
+          <div class="label">Search (Student ID / Name)</div>
+          <input id="q" class="input" value="{{ q }}" placeholder="2502UG0249 or LOKESH" />
+        </div>
+        <div style="width:170px">
+          <div class="label">&nbsp;</div>
+          <button class="btn primary" onclick="goSearch()">Search</button>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+      <div style="overflow:auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Name</th>
+              <th>Branch</th>
+              <th>Year</th>
+              <th>WhatsApp</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in students %}
+            <tr>
+              <td><b>{{ s.student_id }}</b></td>
+              <td>{{ s.name }}</td>
+              <td>{{ s.branch or "-" }}</td>
+              <td>{{ s.year or "-" }}</td>
+              <td>{{ s.whatsapp or "-" }}</td>
+              <td class="row" style="gap:8px">
+                {% if view == 'removed' %}
+                  <button class="btn" onclick="restoreStudent('{{ s.student_id }}')">Restore</button>
+                  <button class="btn danger" onclick="purgeStudent('{{ s.student_id }}')">Delete Permanent</button>
+                {% else %}
+                  <button class="btn" onclick="editStudent('{{ s.student_id }}')">Edit</button>
+                  <button class="btn danger" onclick="deleteStudent('{{ s.student_id }}')">Remove</button>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    </div>
+  </div>
+
+  </main>
+
+  <div class="modal" id="modal">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 id="mtitle">Add / Edit Student</h2>
+        <div class="row">
+          <button class="btn" onclick="closeModal()">Close</button>
+          <button class="btn primary" onclick="saveStudent()">Save</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="two">
+          <div>
+            <div class="label">Student ID</div>
+            <input id="student_id" class="input" placeholder="2502UG0249" />
+            <div class="muted small">Pattern: 2502UG02###</div>
+          </div>
+          <div>
+            <div class="label">Admission Number</div>
+            <input id="admission_number" class="input" placeholder="ADM-2025-0249" />
+          </div>
+          <div style="grid-column:1/-1">
+            <div class="label">Full Name</div>
+            <input id="name" class="input" placeholder="LOKESH" />
+          </div>
+          <div>
+            <div class="label">Course</div>
+            <input id="course" class="input" placeholder="B.Tech" />
+          </div>
+          <div>
+            <div class="label">Branch</div>
+            <input id="branch" class="input" placeholder="CSE" list="branchList" />
+            <datalist id="branchList">
+              {% for b in branches %}
+                <option value="{{ b }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+          <div>
+            <div class="label">Year</div>
+            <input id="year" class="input" placeholder="1" />
+          </div>
+          <div>
+            <div class="label">Semester</div>
+            <input id="semester" class="input" placeholder="1" />
+          </div>
+          <div>
+            <div class="label">Section</div>
+            <input id="section" class="input" placeholder="A" />
+          </div>
+          <div>
+            <div class="label">Academic Year</div>
+            <input id="academic_year" class="input" placeholder="2025-26" />
+          </div>
+          <div>
+            <div class="label">WhatsApp Number</div>
+            <input id="whatsapp" class="input" placeholder="9999999999" />
+          </div>
+          <div>
+            <div class="label">Email ID</div>
+            <input id="email" class="input" placeholder="student@kaveri.edu" />
+          </div>
+        </div>
+
+        <div class="hr"></div>
+        <h2>Fee Profile</h2>
+        <div class="two">
+          <div><div class="label">Tuition Fee</div><input id="tuition_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Hostel Fee</div><input id="hostel_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Bus Fee</div><input id="bus_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Exam Fee</div><input id="exam_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Uniform Fee</div><input id="uniform_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Library Fee</div><input id="library_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Sports Fee</div><input id="sports_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Lab Fee</div><input id="lab_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Admission Fee</div><input id="admission_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Fine</div><input id="fine_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Other Fee</div><input id="other_fee" class="input" type="number" value="0"/></div>
+          <div><div class="label">Paid Amount (legacy)</div><input id="paid_amount" class="input" type="number" value="0"/></div>
+          <div><div class="label">Last Payment Date</div><input id="last_payment_date" class="input" placeholder="YYYY-MM-DD"/></div>
+        </div>
+
+        <div class="hr"></div>
+        <div class="notice small muted">
+          Note: CSV import/export can be added next. For now, student management is fully editable and stored permanently in SQLite.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+    let editing = null;
+
+    function goSearch(){
+      const q = document.getElementById("q").value.trim();
+      const u = new URL(window.location.href);
+      if(q) u.searchParams.set("q", q); else u.searchParams.delete("q");
+      window.location.href = u.toString();
+    }
+
+    function openModal(){
+      editing = null;
+      document.getElementById("mtitle").textContent = "Add Student";
+      document.getElementById("student_id").disabled = false;
+      // clear
+      for(const id of ["student_id","admission_number","name","course","branch","year","semester","section","academic_year","whatsapp","email",
+                      "tuition_fee","hostel_fee","bus_fee","exam_fee","uniform_fee","library_fee","sports_fee","lab_fee","admission_fee","fine_fee","other_fee","paid_amount","last_payment_date"]){
+        const el = document.getElementById(id);
+        el.value = (el.type==="number") ? 0 : "";
+      }
+      document.getElementById("course").value = "B.Tech";
+      document.getElementById("academic_year").value = "{{ college.academic_year }}";
+      document.getElementById("modal").style.display = "flex";
+    }
+
+    async function deleteStudent(studentId){
+      if(!studentId) return;
+      const ok = confirm(`Remove student ${studentId}?
+
+Student will be moved to Removed/Archived (can be restored later).`);
+      if(!ok) return;
+      try{
+        await api(`/api/student/delete/${studentId}`,'POST');
+        window.location.reload();
+      }catch(e){
+        alert(e);
+      }
+    }
+
+    async function restoreStudent(studentId){
+      if(!studentId) return;
+      const ok = confirm(`Restore student ${studentId} to Active list?`);
+      if(!ok) return;
+      try{
+        await api(`/api/student/restore/${studentId}`,'POST');
+        window.location.reload();
+      }catch(e){
+        alert(e);
+      }
+    }
+
+    async function purgeStudent(studentId){
+      if(!studentId) return;
+      const ok = confirm(`Permanently delete ${studentId}?
+
+This will delete the student, fee profile and all receipts. This cannot be undone.`);
+      if(!ok) return;
+      try{
+        await api(`/api/student/purge/${studentId}`,'POST');
+        window.location.reload();
+      }catch(e){
+        alert(e);
+      }
+    }
+
+    function closeModal(){ document.getElementById("modal").style.display = "none"; }
+
+    async function editStudent(studentId){
+      editing = studentId;
+      document.getElementById("mtitle").textContent = "Edit Student";
+      const data = await api(`/api/student/${studentId}`);
+      const s = data.student;
+      const f = data.fee;
+      document.getElementById("student_id").value = s.student_id;
+      document.getElementById("student_id").disabled = true;
+      document.getElementById("admission_number").value = s.admission_number||"";
+      document.getElementById("name").value = s.name||"";
+      document.getElementById("course").value = s.course||"";
+      document.getElementById("branch").value = s.branch||"";
+      document.getElementById("year").value = s.year||"";
+      document.getElementById("semester").value = s.semester||"";
+      document.getElementById("section").value = s.section||"";
+      document.getElementById("academic_year").value = s.academic_year||"";
+      document.getElementById("whatsapp").value = s.whatsapp||"";
+      document.getElementById("email").value = s.email||"";
+
+      const feeFields = ["tuition_fee","hostel_fee","bus_fee","exam_fee","uniform_fee","library_fee","sports_fee","lab_fee","admission_fee","fine_fee","other_fee","paid_amount","last_payment_date"];
+      for(const ff of feeFields){
+        document.getElementById(ff).value = (f[ff] ?? "");
+      }
+      document.getElementById("modal").style.display = "flex";
+    }
+
+    async function saveStudent(){
+      const sid = document.getElementById("student_id").value.trim().toUpperCase();
+      const payload = {
+        student_id: sid,
+        admission_number: document.getElementById("admission_number").value.trim(),
+        name: document.getElementById("name").value.trim(),
+        course: document.getElementById("course").value.trim(),
+        branch: document.getElementById("branch").value.trim(),
+        year: document.getElementById("year").value.trim(),
+        semester: document.getElementById("semester").value.trim(),
+        section: document.getElementById("section").value.trim(),
+        academic_year: document.getElementById("academic_year").value.trim(),
+        whatsapp: document.getElementById("whatsapp").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        tuition_fee: Number(document.getElementById("tuition_fee").value||0),
+        hostel_fee: Number(document.getElementById("hostel_fee").value||0),
+        bus_fee: Number(document.getElementById("bus_fee").value||0),
+        exam_fee: Number(document.getElementById("exam_fee").value||0),
+        uniform_fee: Number(document.getElementById("uniform_fee").value||0),
+        library_fee: Number(document.getElementById("library_fee").value||0),
+        sports_fee: Number(document.getElementById("sports_fee").value||0),
+        lab_fee: Number(document.getElementById("lab_fee").value||0),
+        admission_fee: Number(document.getElementById("admission_fee").value||0),
+        fine_fee: Number(document.getElementById("fine_fee").value||0),
+        other_fee: Number(document.getElementById("other_fee").value||0),
+        paid_amount: Number(document.getElementById("paid_amount").value||0),
+        last_payment_date: document.getElementById("last_payment_date").value.trim() || null
+      };
+      try{
+        await api("/api/student/save","POST",payload);
+        window.location.reload();
+      }catch(e){
+        alert(e);
+      }
+    }
+  </script>
+
+  <!-- (Removed duplicate import/export block to avoid duplicate IDs and event handlers.) -->
+
+</body>
+</html>
+
+      

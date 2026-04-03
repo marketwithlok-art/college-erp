@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{{ college.name }} • Receipt</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <style>
+    .wrap{max-width:860px;margin:24px auto;padding:22px;background:#fff;color:#111;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.06);}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+    .title h2{margin:0;font-size:20px}
+    .muted{color:#6b7280;font-size:13px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .btn{display:inline-block;padding:10px 14px;border-radius:10px;background:#111;color:#fff;text-decoration:none;font-weight:600}
+    .btn.secondary{background:#f3f4f6;color:#111;border:1px solid #e5e7eb}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+    @media (max-width:760px){.grid{grid-template-columns:1fr}}
+    .card{border:1px solid #e5e7eb;border-radius:14px;padding:14px;background:#fff}
+    .kv{display:grid;grid-template-columns:180px 1fr;gap:8px 12px;align-items:center}
+    @media (max-width:760px){.kv{grid-template-columns:1fr}}
+    .k{font-weight:600;color:#111}
+    .v{color:#111}
+    .qrbox{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+    .qrimg{width:160px;height:160px;border:1px solid #e5e7eb;border-radius:12px;padding:8px;background:#fff}
+    .linkinput{width:100%;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px}
+  </style>
+</head>
+<body style="background:#f6f7fb;">
+  <div class="wrap">
+    <div class="top">
+      <div class="title">
+        <h2>Fee Receipt</h2>
+        <div class="muted">{{ college.name }}</div>
+        <div class="muted">Receipt No: <b>{{ receipt.receipt_no }}</b> • Date: <b>{{ receipt.date }}</b></div>
+      </div>
+      <div>
+        <div class="muted">Amount Paid</div>
+        <div style="font-size:24px;font-weight:800;">₹{{ "{:,}".format(receipt.amount|int) }}</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a class="btn" href="/r/{{ receipt.seq }}/pdf?t={{ receipt.access_token }}">Download PDF</a>
+      <a class="btn secondary" href="javascript:void(0)" onclick="copyReceiptLink()">Copy Link</a>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="qrbox">
+        <div style="text-align:center;">
+          <div class="muted" style="margin-bottom:8px;">Scan QR to download PDF</div>
+          {% if qr_uri %}<img class="qrimg" src="{{ qr_uri }}" alt="QR" />{% endif %}
+        </div>
+        <div style="flex:1;min-width:260px;">
+          <div class="muted">Receipt Link</div>
+          <input id="receiptLink" class="linkinput" type="text" value="{{ pdf_link }}" readonly onclick="this.select()" />
+          <div class="muted" style="margin-top:6px;">For security, this link may expire automatically.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin:0 0 10px 0;">Student</h3>
+        <div class="kv">
+          <div class="k">Student ID</div><div class="v">{{ student.student_id }}</div>
+          <div class="k">Name</div><div class="v">{{ student.name }}</div>
+          <div class="k">Course / Branch</div><div class="v">{{ student.course }} / {{ student.branch }}</div>
+          <div class="k">Year</div><div class="v">{{ student.year or "—" }}</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 10px 0;">Payment</h3>
+        <div class="kv">
+          <div class="k">Mode</div><div class="v">{{ receipt.mode }}</div>
+          <div class="k">Transaction / UTR</div><div class="v">{{ receipt.transaction_id or "—" }}</div>
+          <div class="k">Note</div><div class="v">{{ receipt.note or "—" }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="muted" style="margin-top:16px;text-align:center;">
+      {{ college.name }} • This is a system generated receipt
+    </div>
+  </div>
+
+  <script>
+    function copyReceiptLink(){
+      var link = "{{ pdf_link|e }}";
+      if(!link){ link = document.getElementById("receiptLink").value; }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(link).then(function(){ alert("Link copied"); }).catch(function(){ fallbackCopy(link); });
+      } else {
+        fallbackCopy(link);
+      }
+    }
+    function fallbackCopy(text){
+      var tmp = document.createElement("textarea");
+      tmp.value = text;
+      document.body.appendChild(tmp);
+      tmp.select();
+      try{ document.execCommand("copy"); alert("Link copied"); }catch(e){ prompt("Copy this link:", text); }
+      document.body.removeChild(tmp);
+    }
+  </script>
+</body>
+</html>

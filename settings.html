@@ -1,0 +1,202 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>{{ college.name }} • Settings</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Fees & Student Management</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+  <a class="btn" href="{{ url_for('students_page') }}">Students</a>
+  <a class="btn" href="{{ url_for('payments_page') }}">Payments</a>
+  <a class="btn" href="{{ url_for('reports_page') }}">Reports</a>
+  <a class="btn" href="{{ url_for('collections_analytics_page') }}">Collections &amp; Analytics</a>
+  <a class="btn primary" href="{{ url_for('settings_page') }}">Settings</a>
+  <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+  <span class="pill">Academic Year: {{ college.academic_year }}</span>
+</nav>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div style="margin: 14px 0;">
+          {% for cat, msg in messages %}
+            <div class="pill" style="display:block;margin:8px 0; padding:10px 12px; border-radius:12px;">
+              <b style="text-transform:capitalize">{{ cat }}</b> — {{ msg }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+{% if (session.get("role") or "").lower() == "admin" %}
+<section class="card" style="margin-bottom:14px">
+  <h1 style="text-align:center">Admin Controls</h1>
+  <div class="row" style="gap:14px; flex-wrap:wrap;">
+    <div style="flex:1; min-width:280px;">
+      <h3 style="margin:0 0 6px 0;">Academic Year</h3>
+      <form method="POST" action="{{ url_for('settings_academic_year') }}">
+        <div class="label">Current Academic Year</div>
+        <input class="input" type="text" name="academic_year" value="{{ college.academic_year }}" placeholder="2025-26" required/>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" type="submit">Save Academic Year</button>
+        </div>
+        <div class="muted" style="margin-top:8px">
+          This value will be used for new receipts, reports and analytics.
+          Old receipts will keep their original year.
+        </div>
+      </form>
+    </div>
+
+    <div style="flex:1; min-width:280px;">
+      <h3 style="margin:0 0 6px 0;">Backup</h3>
+      <div class="muted">Create a safe copy of the database. (Admin only)</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" type="button" onclick="createBackup()">Create Backup</button>
+      </div>
+      <div id="backupResult" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div style="flex:1; min-width:280px;">
+      <h3 style="margin:0 0 6px 0;">Branches &amp; Sections</h3>
+      <div class="muted">Manage branch/section structure for students.</div>
+      <div class="row" style="margin-top:10px">
+        <a class="btn" href="{{ url_for('branches_page') }}">Open Branch Manager</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+
+    <section class="card" style="margin-bottom:14px">
+      <h1 style="text-align:center">Change Password</h1>
+      <p class="muted" style="text-align:center;margin-top:-6px">Logged in as <b>{{ user }}</b> ({{ role }})</p>
+
+      <form method="POST" action="{{ url_for('settings_change_password') }}" style="max-width:520px;margin:0 auto;">
+        <div class="label">Current Password</div>
+        <input class="input" type="password" name="current_password" required/>
+
+        <div class="label" style="margin-top:10px">New Password</div>
+        <input class="input" type="password" name="new_password" required/>
+
+        <div class="label" style="margin-top:10px">Confirm New Password</div>
+        <input class="input" type="password" name="confirm_password" required/>
+
+        <div class="row" style="justify-content:center;margin-top:12px">
+          <button class="btn primary" type="submit">Update Password</button>
+        </div>
+      </form>
+    </section>
+
+    {% if (session.get("role") or "").lower() == "admin" %}
+    <section class="card" style="margin-bottom:14px">
+      <h1 style="text-align:center">User Management</h1>
+      <p class="muted" style="text-align:center;margin-top:-6px">Create staff accounts and control permissions.</p>
+
+      <div class="row" style="gap:14px; align-items:flex-start; flex-wrap:wrap;">
+        <div style="flex:1; min-width:320px;">
+          <h3 style="margin:0 0 6px 0;">Create User</h3>
+          <form method="POST" action="{{ url_for('settings_users_create') }}">
+            <div class="label">Username</div>
+            <input class="input" name="username" placeholder="staff1" required/>
+
+            <div class="label" style="margin-top:10px">Password</div>
+            <input class="input" type="password" name="password" placeholder="Set password" required/>
+
+            <div class="label" style="margin-top:10px">Role</div>
+            <select class="input" name="role">
+              <option value="staff" selected>Staff</option>
+              <option value="admin">Admin</option>
+            </select>
+
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" type="submit">Create</button>
+            </div>
+          </form>
+        </div>
+
+        <div style="flex:2; min-width:420px;">
+          <h3 style="margin:0 0 6px 0;">Existing Users</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Created</th>
+                  <th style="width:280px">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for u in users %}
+                <tr>
+                  <td><b>{{ u.username }}</b></td>
+                  <td>{{ u.role }}</td>
+                  <td>{{ u.created_at or "-" }}</td>
+                  <td>
+                    <form method="POST" action="{{ url_for('settings_users_set_role') }}" style="display:inline-block; margin-right:6px">
+                      <input type="hidden" name="username" value="{{ u.username }}"/>
+                      <select class="input" name="role" style="width:120px; display:inline-block; vertical-align:middle">
+                        <option value="staff" {% if u.role=='staff' %}selected{% endif %}>Staff</option>
+                        <option value="admin" {% if u.role=='admin' %}selected{% endif %}>Admin</option>
+                      </select>
+                      <button class="btn" type="submit" style="vertical-align:middle">Set</button>
+                    </form>
+
+                    <form method="POST" action="{{ url_for('settings_users_reset_password') }}" style="display:inline-block; margin-right:6px">
+                      <input type="hidden" name="username" value="{{ u.username }}"/>
+                      <input class="input" type="text" name="new_password" placeholder="New password" style="width:140px; display:inline-block; vertical-align:middle"/>
+                      <button class="btn" type="submit" style="vertical-align:middle">Reset</button>
+                    </form>
+
+                    <form method="POST" action="{{ url_for('settings_users_delete') }}" style="display:inline-block">
+                      <input type="hidden" name="username" value="{{ u.username }}"/>
+                      <button class="btn danger" type="submit" onclick="return confirm('Delete user {{ u.username }}?')">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pill" style="margin-top:10px; display:block">
+            <b>Staff permissions:</b> can add/edit students, record payments, view/export reports.
+            <br/>
+            <b>Restricted:</b> delete/purge students, backups, branch/section changes, user management.
+          </div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+  async function createBackup(){
+    const el=document.getElementById("backupResult");
+    el.textContent="Creating backup...";
+    try{
+      const res = await fetch("{{ url_for('api_backup') }}", {method:"POST"});
+      const data = await res.json();
+      if(!res.ok || !data.ok) throw (data.error || "Failed");
+      el.innerHTML = `Backup created: <b>${data.file}</b> &nbsp; <a class="btn" style="display:inline-block;padding:6px 10px;margin-left:8px" href="/backup/${data.file}">Download</a>`;
+    }catch(e){
+      el.textContent = "Backup failed: " + e;
+    }
+  }
+  </script>
+</body>
+</html>

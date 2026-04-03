@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Reports • {{ college.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Reports</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+  <a class="btn" href="{{ url_for('students_page') }}">Students</a>
+  <a class="btn" href="{{ url_for('payments_page') }}">Payments</a>
+  <a class="btn primary" href="{{ url_for('reports_page') }}">Reports</a>
+  <a class="btn" href="{{ url_for('collections_analytics_page') }}">Collections &amp; Analytics</a>
+  <a class="btn" href="{{ url_for('settings_page') }}">Settings</a>
+  <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+  <span class="pill">Academic Year: {{ college.academic_year }}</span>
+</nav>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>Reports</h1>
+      <div class="muted small">Fee due students list, fully paid students list, and overall fee status.</div>
+      <div class="hr"></div>
+
+      <h2>Fee Due Students</h2>
+      <div class="hr"></div>
+      <div style="overflow:auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Name</th>
+              <th>Branch</th>
+              <th>Year</th>
+              <th>Total</th>
+              <th>Due</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in due_students %}
+            <tr>
+              <td><b>{{ r.student_id }}</b></td>
+              <td>{{ r.name }}</td>
+              <td>{{ r.branch or "-" }}</td>
+              <td>{{ r.year or "-" }}</td>
+              <td>₹{{ r.total }}</td>
+              <td><b>₹{{ r.due }}</b></td>
+              <td><span class="badge {{ r.status|lower }}">{{ r.status }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="hr"></div>
+      <h2>Fully Paid Students</h2>
+      <div class="hr"></div>
+      <div style="overflow:auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Name</th>
+              <th>Branch</th>
+              <th>Year</th>
+              <th>Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in paid_students %}
+            <tr>
+              <td><b>{{ r.student_id }}</b></td>
+              <td>{{ r.name }}</td>
+              <td>{{ r.branch or "-" }}</td>
+              <td>{{ r.year or "-" }}</td>
+              <td>₹{{ r.total }}</td>
+              <td><span class="badge paid">Paid</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

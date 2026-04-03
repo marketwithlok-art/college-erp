@@ -1,0 +1,148 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>{{ college.name }} • Collections & Analytics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Fees & Student Management</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+      <a class="btn" href="{{ url_for('students_page') }}">Students</a>
+      <a class="btn" href="{{ url_for('payments_page') }}">Payments</a>
+      <a class="btn" href="{{ url_for('reports_page') }}">Reports</a>
+      <a class="btn primary" href="{{ url_for('collections_analytics_page') }}">Collections &amp; Analytics</a>
+      <a class="btn" href="{{ url_for('settings_page') }}">Settings</a>
+      <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+      <span class="pill">Academic Year: {{ college.academic_year }}</span>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <section class="card" style="margin-bottom:14px">
+      <h1 style="text-align:center">Collections &amp; Analytics</h1>
+
+      <form method="GET" action="{{ url_for('collections_analytics_page') }}" class="row" style="gap:10px; flex-wrap:wrap; justify-content:center; margin-top:10px">
+        <select class="input" name="range" style="max-width:220px">
+          <option value="today" {% if preset=='today' %}selected{% endif %}>Today</option>
+          <option value="yesterday" {% if preset=='yesterday' %}selected{% endif %}>Yesterday</option>
+          <option value="last7" {% if preset=='last7' %}selected{% endif %}>Last 7 Days</option>
+          <option value="this_month" {% if preset=='this_month' %}selected{% endif %}>This Month</option>
+          <option value="custom" {% if preset=='custom' %}selected{% endif %}>Custom Range</option>
+        </select>
+
+        <input class="input" type="date" name="start" value="{{ start }}" style="max-width:200px"/>
+        <input class="input" type="date" name="end" value="{{ end }}" style="max-width:200px"/>
+
+        <button class="btn primary" type="submit">Apply</button>
+
+        <a class="btn" href="{{ url_for('export_paid_range_xlsx') }}?start={{ start }}&end={{ end }}">Export Paid Excel</a>
+        <a class="btn" href="{{ url_for('export_not_paid_range_xlsx') }}?start={{ start }}&end={{ end }}">Export Not Paid Excel</a>
+      </form>
+
+      <div class="muted" style="text-align:center; margin-top:8px">
+        Showing data from <b>{{ start }}</b> to <b>{{ end }}</b> (Payment Date) • Academic Year: <b>{{ college.academic_year }}</b>
+      </div>
+    </section>
+
+    <section class="grid3" style="margin-bottom:14px">
+      <div class="card">
+        <div class="muted">Total Collection</div>
+        <div class="big">₹ {{ "{:,}".format(total_amount) }}</div>
+      </div>
+      <div class="card">
+        <div class="muted">Paid Students</div>
+        <div class="big">{{ paid_students }} / {{ total_students }}</div>
+        <div class="muted">{{ txn_count }} transactions</div>
+      </div>
+      <div class="card">
+        <div class="muted">Not Paid Students</div>
+        <div class="big">{{ not_paid }}</div>
+        <div class="muted">Rule: No payment in selected range</div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:14px">
+      <h2 style="margin:0 0 10px 0;">Daily Collection (Bar Chart)</h2>
+      <div style="width:100%; overflow:hidden">
+        <canvas id="dailyChart"></canvas>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:14px">
+      <h2 style="margin:0 0 10px 0;">Monthly Collection (Last 6 Months)</h2>
+      <div style="width:100%; overflow:hidden">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 10px 0;">Recent Transactions</h2>
+      <div style="overflow:auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Receipt</th>
+              <th>Student</th>
+              <th>Name</th>
+              <th>Amount</th>
+              <th>Mode</th>
+              <th>UTR/Txn</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in tx %}
+            <tr>
+              <td>{{ r.date }}</td>
+              <td><a href="{{ url_for('receipt_view', receipt_no=r.receipt_no) }}">{{ r.receipt_no }}</a></td>
+              <td>{{ r.student_id }}</td>
+              <td>{{ r.student_name or "" }}</td>
+              <td>₹ {{ "{:,}".format(r.amount|int) }}</td>
+              <td>{{ r.mode }}</td>
+              <td>{{ r.transaction_id or "" }}</td>
+            </tr>
+            {% endfor %}
+            {% if tx|length == 0 %}
+            <tr><td colspan="7" class="muted" style="text-align:center">No transactions for this range.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts_simple.js') }}"></script>
+  <script>
+    // Data from server
+    const dailyLabels = {{ daily_labels|safe }};
+    const dailyValues = {{ daily_values|safe }};
+    const monthlyLabels = {{ monthly_labels|safe }};
+    const monthlyValues = {{ monthly_values|safe }};
+
+    // Draw charts (bars use current text color, defined by CSS)
+    // Fill style defaults to currentColor isn't available in canvas, so we just use default black.
+    // If you want colored bars later, we can set ctx.fillStyle in charts_simple.js.
+    drawBarChart("dailyChart", dailyLabels, dailyValues);
+    drawBarChart("monthlyChart", monthlyLabels, monthlyValues);
+
+    // Redraw on resize
+    window.addEventListener("resize", () => {
+      drawBarChart("dailyChart", dailyLabels, dailyValues);
+      drawBarChart("monthlyChart", monthlyLabels, monthlyValues);
+    });
+  </script>
+</body>
+</html>

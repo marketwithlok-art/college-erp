@@ -1,0 +1,304 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Payments • {{ college.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Payments & Receipts</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+  <a class="btn" href="{{ url_for('students_page') }}">Students</a>
+  <a class="btn primary" href="{{ url_for('payments_page') }}">Payments</a>
+  <a class="btn" href="{{ url_for('reports_page') }}">Reports</a>
+  <a class="btn" href="{{ url_for('collections_analytics_page') }}">Collections &amp; Analytics</a>
+  <a class="btn" href="{{ url_for('settings_page') }}">Settings</a>
+  <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+  <span class="pill">Academic Year: {{ college.academic_year }}</span>
+</nav>
+  </header>
+
+  <main class="container">
+    <section class="card" style="margin-bottom:14px">
+      <h1 style="text-align:center">Record Fee Payment</h1>
+      <p class="muted" style="text-align:center;margin-top:-6px">Manual payment entry after verification by accounts office.</p>
+      <div class="row" style="justify-content:center">
+        <div style="width:min(520px, 100%)">
+          <div class="label">Student ID</div>
+          <input id="student_id" class="input" placeholder="2502UG0249" />
+        </div>
+        <div style="width:160px">
+          <div class="label">&nbsp;</div>
+          <button class="btn primary" onclick="loadStudent()">Load</button>
+        </div>
+      </div>
+      <div class="hr"></div>
+      <div id="studentBox" class="notice muted">Load a student to record payment.</div>
+
+      <div id="form" style="display:none">
+        <div class="hr"></div>
+
+        <div class="label">Fee Paid For (Select heads + enter amount)</div>
+        <div class="notice small" style="display:grid;grid-template-columns:1fr;gap:8px">
+          {% for head in fee_heads %}
+            {% if head == "Other Fee" %}
+              <div class="row" style="gap:10px;align-items:flex-start;flex-wrap:wrap">
+                <label style="min-width:160px"><input type="checkbox" class="feeType" id="other_fee_chk" value="{{ head }}"> {{ head }}</label>
+                <input id="other_fee_name" class="input" type="text" placeholder="Other fee name (e.g., Freshers Fee)" style="flex:1;min-width:240px;display:none" />
+                <input id="amt_other_fee" class="input feeAmt" type="number" placeholder="Amount" style="width:140px;display:none" data-head="{{ head }}" />
+              </div>
+              <div class="muted" style="margin-left:24px;font-size:12px;">If you tick Other Fee, name + amount are required. Receipt will print your name.</div>
+            {% else %}
+              <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+                <label style="min-width:160px"><input type="checkbox" class="feeType" value="{{ head }}"> {{ head }}</label>
+                <input class="input feeAmt" type="number" placeholder="Amount" style="width:140px" data-head="{{ head }}" disabled />
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        <div class="two" style="margin-top:10px">
+          <div>
+            <div class="label">Total Amount (Auto)</div>
+            <input id="total_amount" class="input" type="number" readonly value="0" />
+          </div>
+          <div>
+            <div class="label">Payment Mode</div>
+            <select id="mode" class="input">
+              <option>Cash</option>
+              <option>UPI</option>
+              <option>Bank Transfer</option>
+            </select>
+          </div>
+
+          <div id="tx_wrap" style="grid-column:1/-1; display:none;">
+            <div class="label">Transaction ID / UTR No <span class="muted small">(Required for UPI/Bank)</span></div>
+            <input id="transaction_id" class="input" placeholder="Enter UTR / Transaction ID" />
+          </div>
+          <div style="grid-column:1/-1">
+            <div class="label">Note (optional)</div>
+            <input id="note" class="input" placeholder="Example: UTR/Reference number, remarks..." />
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:flex-end;margin-top:10px">
+          <button class="btn primary" onclick="createReceipt()">Generate Receipt</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Recent Receipts</h2>
+      <div class="muted small">Click receipt number to open and print.</div>
+      <div class="hr"></div>
+      <div style="overflow:auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Receipt No</th>
+              <th>Date</th>
+              <th>Student ID</th>
+              <th>Amount</th>
+              <th>Mode</th><th>Txn / UTR</th>
+              <th>Fee Paid For</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in receipts %}
+            <tr>
+              <td><a href="{{ url_for('receipt_view', receipt_no=r.receipt_no) }}"><b>{{ r.receipt_no }}</b></a></td>
+              <td>{{ r.date }}</td>
+              <td>{{ r.student_id }}</td>
+              <td>₹{{ "{:,}".format(r.amount).replace(",", ",") }}</td>
+              <td>{{ r.mode }}</td><td>{{ r.transaction_id or '—' }}</td>
+              <td>{{ (r.fee_for_list|join(", ")) if r.fee_for_list else "-" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  
+
+<section class="card" style="max-width:520px;margin:24px auto;text-align:center;">
+    <h2 style="margin:0 0 10px 0;">Scan &amp; Pay (ICICI Bank)</h2>
+    <img src="{{ url_for('static', filename='images/upi_scanner.jpg') }}" alt="UPI Scanner" style="max-width:360px;width:100%;border-radius:12px;border:1px solid rgba(255,255,255,.12);">
+    <div class="small" style="margin-top:10px;opacity:.85;">
+      Scan the QR to pay. Receipt is generated after manual verification by Accounts Section.
+    </div>
+  </section>
+
+</main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+let current = null;
+
+    function updateTotal(){
+      let total = 0;
+      document.querySelectorAll(".feeAmt").forEach(inp=>{
+        if(inp.disabled) return;
+        total += Number(inp.value||0);
+      });
+      document.getElementById("total_amount").value = total;
+    }
+
+    function syncFeeInputs(){
+      // Enable/disable amount inputs based on checked heads
+      const otherChk = document.getElementById("other_fee_chk");
+      const otherName = document.getElementById("other_fee_name");
+      const otherAmt = document.getElementById("amt_other_fee");
+
+      document.querySelectorAll(".feeType").forEach(cb=>{
+        const head = cb.value;
+        if(head === "Other Fee") return;
+        const amtInp = document.querySelector(`.feeAmt[data-head='${head.replace(/'/g, "\\'")}']`);
+        if(!amtInp) return;
+        amtInp.disabled = !cb.checked;
+        if(!cb.checked) amtInp.value = "";
+      });
+
+      if(otherChk && otherName && otherAmt){
+        const on = !!otherChk.checked;
+        otherName.style.display = on ? "block" : "none";
+        otherAmt.style.display = on ? "block" : "none";
+        otherAmt.disabled = !on;
+        if(!on){ otherName.value = ""; otherAmt.value = ""; }
+      }
+      updateTotal();
+    }
+
+    document.addEventListener("change", (e)=>{
+      if(e.target && (e.target.classList.contains("feeType") || e.target.classList.contains("feeAmt"))){
+        syncFeeInputs();
+      }
+    });
+    document.addEventListener("input", (e)=>{
+      if(e.target && e.target.classList.contains("feeAmt")) updateTotal();
+    });
+    document.addEventListener("DOMContentLoaded", syncFeeInputs);
+
+    function selectedItems(){
+      const items = [];
+      const checked = Array.from(document.querySelectorAll(".feeType:checked")).map(x=>x.value);
+      for(const head of checked){
+        if(head === "Other Fee"){
+          const name = (document.getElementById("other_fee_name")?.value || "").trim();
+          const amt = Number(document.getElementById("amt_other_fee")?.value || 0);
+          if(!name){ alert("Enter Other Fee name (e.g., Freshers Fee)"); return []; }
+          if(!amt || amt<=0){ alert("Enter Other Fee amount"); return []; }
+          items.push({head:"Other Fee", amount: amt, label: name});
+        } else {
+          const amtInp = document.querySelector(`.feeAmt[data-head='${head.replace(/'/g, "\\'")}']`);
+          const amt = Number(amtInp?.value || 0);
+          if(!amt || amt<=0){ alert(`Enter amount for ${head}`); return []; }
+          items.push({head, amount: amt});
+        }
+      }
+      return items;
+    }
+
+    async function loadStudent(){
+      const sid = document.getElementById("student_id").value.trim().toUpperCase();
+      if(!sid){ alert("Enter Student ID"); return; }
+      try{
+        const data = await api(`/api/student/${sid}`);
+        current = data;
+        const s = data.student;
+        const c = data.calc;
+        document.getElementById("studentBox").className="notice";
+        document.getElementById("studentBox").innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+              <div style="font-weight:900;font-size:16px">${s.name}</div>
+              <div class="muted small">Student ID: <b>${s.student_id}</b> • Admission Number: ${s.admission_number || "-"}</div>
+              <div class="muted small">${s.course||"-"} • ${s.branch||"-"} • AY ${s.academic_year||"-"}</div>
+            </div>
+            <div><span class="badge ${c.status.toLowerCase()}">${c.status}</span></div>
+          </div>
+          <div class="hr"></div>
+          <div class="row">
+            <span class="badge">Total Fee: ₹${fmtINR(c.total)}</span>
+            <span class="badge">Paid: ₹${fmtINR(c.paid)}</span>
+            <span class="badge">Due: ₹${fmtINR(c.due)}</span>
+            <span class="badge">Last Payment: ${(data.fee.last_payment_date || "-")}</span>
+          </div>
+        `;
+        document.getElementById("form").style.display="block";
+        document.getElementById("total_amount").value="0";
+        document.getElementById("note").value="";
+        document.querySelectorAll(".feeType").forEach(cb=>cb.checked=false);
+        document.querySelectorAll(".feeAmt").forEach(inp=>{inp.value=""; inp.disabled=true;});
+        const otherName = document.getElementById("other_fee_name");
+        if(otherName){ otherName.value=""; otherName.style.display="none"; }
+        const otherAmt = document.getElementById("amt_other_fee");
+        if(otherAmt){ otherAmt.value=""; otherAmt.style.display="none"; }
+      }catch(e){
+        current = null;
+        document.getElementById("form").style.display="none";
+        document.getElementById("studentBox").className="notice muted";
+        document.getElementById("studentBox").textContent = String(e);
+      }
+    }
+
+    
+    function updateTxVisibility(){
+      const modeEl = document.getElementById("mode");
+      const wrap = document.getElementById("tx_wrap");
+      const tx = document.getElementById("transaction_id");
+      if(!modeEl || !wrap) return;
+      const m = (modeEl.value || "").toLowerCase();
+      const needs = (m !== "cash");
+      wrap.style.display = needs ? "block" : "none";
+      if(!needs && tx) tx.value = "";
+    }
+
+    // Toggle Transaction ID / UTR field based on payment mode
+    document.getElementById("mode")?.addEventListener("change", updateTxVisibility);
+    updateTxVisibility();
+async function createReceipt(){
+      if(!current){ alert("Load student first"); return; }
+      const items = selectedItems();
+      if(items.length===0){ alert("Select at least one fee head and enter amount"); return; }
+      const amount = Number(document.getElementById("total_amount").value||0);
+      if(!(amount>0)){ alert("Total amount must be > 0"); return; }
+      const mode = document.getElementById("mode").value;
+      const note = document.getElementById("note").value.trim();
+
+      try{
+        const transaction_id = (document.getElementById("transaction_id")?.value || "").trim();
+
+      if(mode.toLowerCase()!=="cash" && !transaction_id){
+        alert("Transaction ID / UTR No is required for UPI/Bank payments");
+        return;
+      }
+
+      const res = await api("/api/receipt/create","POST",{student_id: current.student.student_id, items, amount, mode, note, transaction_id});
+        window.location.href = `/receipt/${encodeURIComponent(res.receipt_no)}`;
+      }catch(e){
+        alert(e);
+      }
+    }
+
+    async function backupDb(){
+      try{
+        const res = await api("/api/backup","POST",{});
+        alert("Backup created: " + res.file);
+        // open download link
+        window.open(`/backup/${res.file}`, "_blank");
+      }catch(e){
+        alert(e);
+      }
+    }
+  </script>
+</body>
+</html>

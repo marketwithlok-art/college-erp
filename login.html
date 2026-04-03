@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>{{ college.name }} • Login</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Fees & Receipt System • Secure Login</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+      <span class="pill">Academic Year {{ college.academic_year }}</span>
+    </nav>
+  </header>
+
+  <main class="container" style="max-width:520px">
+    <section class="card" style="margin-top:24px">
+      <h1 style="margin:0 0 6px 0">Admin Login</h1>
+      <p class="muted" style="margin:0 0 14px 0">Use your admin username and password to access the ERP.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div style="margin:12px 0">
+            {% for category, msg in messages %}
+              <div class="notice" style="border-left:4px solid rgba(220,38,38,.6); margin-bottom:10px">
+                <div class="metric-label">{{ msg }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('login', next=next_url) }}">
+        <label class="small muted">Username</label>
+        <input class="input" name="username" placeholder="admin" autocomplete="username" required />
+
+        <div style="height:10px"></div>
+
+        <label class="small muted">Password</label>
+        <input class="input" type="password" name="password" placeholder="••••••••" autocomplete="current-password" required />
+
+        <div style="height:14px"></div>
+
+        <button class="btn primary" type="submit" style="width:100%">Login</button>
+
+        <div class="hr"></div>
+        <p class="muted small" style="margin:0">
+          Default (first run): <b>admin</b> / <b>admin123</b> — please change after login.
+        </p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

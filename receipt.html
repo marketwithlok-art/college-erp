@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{{ college.name }} • Receipt</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <style>
+    /* Receipt print styling */
+    /* A4-friendly width (half-page look) */
+    .receipt-wrap{max-width:760px;margin:24px auto;padding:22px;background:#fff;color:#111;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+    .r-top{display:flex;gap:18px;align-items:flex-start;justify-content:space-between}
+    .r-brand{display:flex;gap:14px;align-items:flex-start}
+    .r-logo{width:84px;height:54px;object-fit:contain}
+    .r-title{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+    .r-sub{margin:4px 0 0;color:#333;font-size:13px;line-height:1.3}
+    .r-meta{display:flex;gap:16px;justify-content:flex-end;flex-wrap:wrap;text-align:right}
+    .r-meta .m{font-size:13px;color:#222}
+    .r-meta b{font-weight:800}
+    .r-pill{display:inline-block;margin-top:10px;padding:7px 12px;border-radius:999px;background:#0b3b2e;color:#fff;font-weight:700;font-size:12px}
+    .r-actions{display:flex;gap:10px;justify-content:flex-end;margin:14px 0}
+    .r-actions .btn{background:#0b3b2e;color:#fff;border:0;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:700}
+    .r-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+    .card{border:1px solid #e6e6e6;border-radius:12px;padding:14px}
+    .card h3{margin:0 0 10px;font-size:14px;font-weight:800;color:#0b3b2e}
+    .kv{display:grid;grid-template-columns:180px 1fr;gap:8px 12px;font-size:13px}
+    .kv .k{color:#444;font-weight:700}
+    .kv .v{color:#111}
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th,td{border:1px solid #d9d9d9;padding:10px 12px;font-size:13px}
+    th{background:#f3f6f5;color:#0b3b2e;text-align:left}
+    td:last-child,th:last-child{text-align:right}
+    .totrow td{font-weight:900}
+    .summary{margin-top:14px}
+    .summary .kv{grid-template-columns:260px 1fr}
+    .status{font-weight:900}
+    .foot{margin-top:18px;padding-top:14px;border-top:1px dashed #cfcfcf;display:flex;justify-content:space-between;gap:14px;align-items:flex-end}
+    .foot .fine{font-size:12px;color:#333;line-height:1.4}
+    .sign{min-width:240px;text-align:right}
+    .sign .sig{margin-top:34px;border-top:1px solid #bbb;padding-top:8px;font-weight:800}
+    @media print{
+      body{background:#fff}
+      .topbar,.nav,.r-actions{display:none !important}
+      .receipt-wrap{box-shadow:none;border-radius:0;margin:0;max-width:none}
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt-wrap">
+    <div class="r-top">
+      <div class="r-brand">
+        <img class="r-logo" src="/static/images/kaveri_university_logo.png" alt="Logo" />
+        <div>
+          <h1 class="r-title">{{ college.name }}</h1>
+          <div class="r-sub">{{ college.address }}</div>
+          <div class="r-pill">FEE RECEIPT • Academic Year {{ receipt_year }}</div>
+        </div>
+      </div>
+      <div class="r-meta">
+        <div class="m"><b>Receipt Number</b><br/>{{ receipt.receipt_no }}</div>
+        <div class="m"><b>Date</b><br/>{{ receipt.date }}</div>
+      </div>
+    </div>
+
+    <div class="r-actions">
+      <a class="btn" href="/r/{{ receipt.seq }}/pdf?t={{ receipt.access_token }}">Download PDF</a>
+      <a class="btn" href="javascript:void(0)" onclick="copyReceiptLink()">Copy Link</a>
+      <a class="btn" href="javascript:void(0)" onclick="sendWhatsAppReceipt()">WhatsApp</a>
+{% if session.get("user") %}
+<form method="post" action="/receipt/{{ receipt.receipt_no }}/regenerate_token" style="display:inline;">
+  <button class="btn" type="submit" onclick="return confirm('Regenerate receipt link? Old WhatsApp links will stop working.');">Regenerate Link</button>
+</form>
+{% endif %}
+      <a class="btn" href="javascript:window.print()">Print</a>
+      <a class="btn" href="/payments">Back</a>
+    </div>
+
+    <div class="card" id="qrBox" style="margin:12px 0;">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+        <div style="text-align:center;">
+          <div class="muted" style="margin-bottom:6px;">Scan QR to download PDF</div>
+          {% if qr_uri %}<img src="{{ qr_uri }}" alt="QR" style="width:140px;height:140px;border:1px solid #e5e7eb;border-radius:10px;padding:6px;background:#fff;" />{% endif %}
+        </div>
+        <div style="flex:1;min-width:260px;">
+          <div class="muted">Receipt Link</div>
+          <input type="text" value="{{ pdf_link }}" readonly onclick="this.select()" style="width:100%;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;" />
+          <div class="muted" style="margin-top:6px;">This link may expire automatically for security.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="r-grid">
+      <div class="card">
+        <h3>Student Details</h3>
+        <div class="kv">
+          <div class="k">Student ID</div><div class="v">{{ student.student_id }}</div>
+          <div class="k">Admission Number</div><div class="v">{{ student.admission_number or "—" }}</div>
+          <div class="k">Student Name</div><div class="v">{{ student.name }}</div>
+          <div class="k">Course / Branch</div><div class="v">{{ student.course }} / {{ student.branch }}</div>
+          <div class="k">Year</div><div class="v">{{ student.year or "—" }}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Payment Details</h3>
+        <div class="kv">
+          <div class="k">Payment Mode</div><div class="v">{{ receipt.mode }}</div>
+          <div class="k">Transaction ID / UTR No</div><div class="v">{{ receipt.transaction_id or "—" }}</div>
+          <div class="k">Fee Paid For</div>
+          <div class="v">
+            {% if items and items|length>0 %}
+              {% for it in items %}
+                <div>
+                  {% if it.head == 'Other Fee' and it.label %}{{ it.label }}{% else %}{{ it.head }}{% endif %}
+                </div>
+              {% endfor %}
+            {% else %}—{% endif %}
+          </div>
+          <div class="k">Amount (This Receipt)</div><div class="v">₹{{ "{:,}".format(receipt.amount) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <h3>Paid Fee Heads (This Receipt)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Fee Head</th>
+            <th>Amount (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if items and items|length>0 %}
+            {% for it in items %}
+              <tr>
+                <td>{% if it.head == 'Other Fee' and it.label %}{{ it.label }}{% else %}{{ it.head }}{% endif %}</td>
+                <td>₹{{ "{:,}".format(it.amount|int) }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="2" class="muted">—</td></tr>
+          {% endif %}
+          <tr class="totrow"><td>TOTAL PAID (This Receipt)</td><td>₹{{ "{:,}".format(receipt.amount|int) }}</td></tr>
+        </tbody>
+      </table>
+
+      {% if dues_by_head and dues_by_head|length>0 %}
+      <div style="margin-top:14px">
+        <h3 style="margin:0 0 8px">Head-wise Balance Due</h3>
+        <table>
+          <thead>
+            <tr><th>Fee Head</th><th>Balance Due (₹)</th></tr>
+          </thead>
+          <tbody>
+            {% for head,amt in dues_by_head.items() %}
+              <tr><td>{{ head }}</td><td>₹{{ "{:,}".format(amt|int) }}</td></tr>
+            {% endfor %}
+            <tr class="totrow"><td>TOTAL BALANCE DUE</td><td>₹{{ "{:,}".format(calc.due|int) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      <div class="summary">
+        <div class="kv">
+          <div class="k">Total Planned Fee</div><div class="v">₹{{ "{:,}".format(calc.total|int) }}</div>
+          <div class="k">Paid (Including this receipt)</div><div class="v">₹{{ "{:,}".format(calc.paid|int) }}</div>
+          <div class="k">Due Amount</div><div class="v">₹{{ "{:,}".format(calc.due|int) }}</div>
+          <div class="k">Overall Status</div><div class="v status">{{ calc.status }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div class="fine">
+        {% for line in college.footer_lines %}
+          <div>{{ line }}</div>
+        {% endfor %}
+      </div>
+      <div class="sign">
+        <div class="sig">Authorised Signatory</div>
+        <div style="font-size:12px;color:#333;">(Accounts Section)</div>
+      </div>
+    </div>
+  </div>
+  <script>
+  function sendWhatsAppReceipt(){
+    var name = "{{ student.name|e }}";
+    var mobile = "{{ (student.whatsapp or '')|e }}";
+    mobile = String(mobile).replace(/[^0-9]/g, "");
+
+    if(!mobile){
+      alert("Student WhatsApp number not available.");
+      return;
+    }
+
+    var receiptNo = "{{ receipt.receipt_no|e }}";
+    var amount = "{{ receipt.amount }}";
+    // Token link (clickable in WhatsApp)
+    var pdfUrl = window.location.origin + "/r/{{ receipt.seq }}/pdf?t={{ receipt.access_token }}";
+
+    // Build message safely (no raw newlines that can break JS)
+    var msg = `Hello ${name},\n\n` +
+              `Your fee receipt has been generated.\n\n` +
+              `Receipt No: ${receiptNo}\n` +
+              `Amount Paid: ₹${amount}\n\n` +
+              `Download PDF: ${pdfUrl}\n\n` +
+              `– {{ college.name|e }}`;
+
+    // Use wa.me which works on both desktop & mobile
+    var wa = "https://wa.me/91" + mobile + "?text=" + encodeURIComponent(msg);
+    // Use same-tab navigation to avoid popup blockers.
+    window.location.href = wa;
+  }
+
+  function copyReceiptLink(){
+    var link = "{{ pdf_link|e }}";
+    if(!link){ link = window.location.href; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(link).then(function(){
+        alert("Link copied");
+      }).catch(function(){
+        fallbackCopy(link);
+      });
+    } else {
+      fallbackCopy(link);
+    }
+  }
+
+  function fallbackCopy(text){
+    var tmp = document.createElement("textarea");
+    tmp.value = text;
+    document.body.appendChild(tmp);
+    tmp.select();
+    try{
+      document.execCommand("copy");
+      alert("Link copied");
+    }catch(e){
+      prompt("Copy this link:", text);
+    }
+    document.body.removeChild(tmp);
+  }
+</script>
+</body>
+</html>

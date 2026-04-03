@@ -1,0 +1,152 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>{{ college.name }} • Fees System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Fees & Receipt System • Local (Free)</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+  <a class="btn" href="{{ url_for('students_page') }}">Students</a>
+  <a class="btn" href="{{ url_for('payments_page') }}">Payments</a>
+  <a class="btn" href="{{ url_for('reports_page') }}">Reports</a>
+  <a class="btn" href="{{ url_for('collections_analytics_page') }}">Collections &amp; Analytics</a>
+  <a class="btn" href="{{ url_for('settings_page') }}">Settings</a>
+  <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+  <span class="pill">Academic Year: {{ college.academic_year }}</span>
+</nav>
+  </header>
+
+  <main class="container">
+    <div class="grid">
+      <section class="card">
+        <div class="hero">
+          <img src="{{ url_for('static', filename='images/college.webp') }}" alt="{{ college.name }} Campus"/>
+          <div class="overlay"></div>
+          <div class="content">
+            <div>
+              <div class="title">{{ college.name }} • Fees Portal</div>
+              <div class="sub">{{ college.address }}</div>
+            </div>
+            <span class="pill">Academic Year {{ college.academic_year }}</span>
+          </div>
+        </div>
+        <h1>Dashboard</h1>
+        <p class="muted">This system runs locally (Windows) with a permanent database. LAN-ready later.</p>
+        <div class="hr"></div>
+
+        <div class="two">
+          <div class="notice">
+            <div class="metric-label">Today's Collection</div>
+            <div class="metric-value">₹{{ "{:,}".format(stats.today_total) }}</div>
+          </div>
+          <div class="notice">
+            <div class="metric-label">Paid Today</div>
+            <div class="metric-value">{{ stats.paid_today }}/{{ stats.total_active }}</div>
+          </div>
+          <div class="notice">
+            <div class="metric-label">Not Paid Today</div>
+            <div class="metric-value">{{ stats.not_paid_today }}</div>
+          </div>
+          <div class="notice">
+            <div class="metric-label">Active Students</div>
+            <div class="metric-value">{{ stats.total_active }}</div>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row" style="justify-content:space-between;gap:12px">
+          <div class="row" style="gap:10px">
+            <label class="small muted">Branch</label>
+            <select id="fBranch" class="input" style="min-width:180px">
+              <option value="ALL">All Branches</option>
+              {% for b in branches %}
+                <option value="{{ b.name }}" {% if selected_branch==b.name %}selected{% endif %}>{{ b.name }}</option>
+              {% endfor %}
+            </select>
+
+            <label class="small muted">Section</label>
+            <select id="fSection" class="input" style="min-width:140px">
+              <option value="ALL">All Sections</option>
+            </select>
+          </div>
+
+          <div class="row" style="gap:10px">
+            <a id="btnPaidExcel" class="btn primary" href="#">Download Paid Today Excel</a>
+            <a id="btnNotPaidExcel" class="btn" href="#">Download Not Paid Today Excel</a>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <a class="btn primary" href="{{ url_for('payments_page') }}">Record Payment</a>
+          <a class="btn" href="{{ url_for('students_page') }}">Manage Students</a>
+          <a class="btn" href="{{ url_for('reports_page') }}">View Reports</a>
+        </div>
+      </section>
+
+      <aside class="card">
+        <h2>System Notes</h2>
+        <div class="notice small">
+          <div class="kv">
+            <div>Database</div><div>SQLite (permanent on this PC)</div>
+            <div>Access</div><div>Open in browser (LAN ready)</div>
+            <div>Receipt Format</div><div>{{ college.receipt_prefix }}/0001…</div>
+            <div>Backup</div><div>Manual backup supported</div>
+          </div>
+        </div>
+        <div class="hr"></div>
+        </aside>
+    </div>
+  </main>
+
+<script>
+  const sectionsByBranch = {{ sections_by_branch | tojson }};
+  const fBranch = document.getElementById('fBranch');
+  const fSection = document.getElementById('fSection');
+  const btnPaid = document.getElementById('btnPaidExcel');
+  const btnNotPaid = document.getElementById('btnNotPaidExcel');
+
+  function refreshSections(){
+    const br = fBranch.value;
+    const current = fSection.value;
+    const allowed = br==='ALL' ? null : (sectionsByBranch[br] || []);
+    // rebuild section options
+    const opts = ['ALL'].concat(allowed ? allowed : {{ all_sections | default([]) | tojson }});
+    fSection.innerHTML = '';
+    for(const o of opts){
+      const op = document.createElement('option');
+      op.value = o; op.textContent = (o==='ALL'?'All':o);
+      fSection.appendChild(op);
+    }
+    // try restore
+    if(opts.includes(current)) fSection.value=current;
+  }
+
+  function buildLinks(){
+    const br = encodeURIComponent(fBranch.value);
+    const sec = encodeURIComponent(fSection.value);
+    btnPaid.href = `/export/paid_today?branch=${br}&section=${sec}`;
+    btnNotPaid.href = `/export/not_paid_today?branch=${br}&section=${sec}`;
+  }
+
+  fBranch.addEventListener('change', ()=>{refreshSections();buildLinks();});
+  fSection.addEventListener('change', buildLinks);
+  refreshSections();
+  buildLinks();
+</script>
+
+</body>
+</html>

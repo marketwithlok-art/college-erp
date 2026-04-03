@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Branches • {{ college.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <div class="logo">KU</div>
+      <div>
+        <div class="brand-name">{{ college.name }}</div>
+        <div class="brand-sub">Branches & Sections</div>
+      </div>
+    </a>
+    <nav class="nav">
+  <a class="btn" href="{{ url_for('dashboard') }}">Home</a>
+  <a class="btn" href="{{ url_for('students_page') }}">Students</a>
+  <a class="btn" href="{{ url_for('payments_page') }}">Payments</a>
+  <a class="btn" href="{{ url_for('reports_page') }}">Reports</a>
+  <a class="btn" href="{{ url_for('collections_analytics_page') }}">Collections &amp; Analytics</a>
+  <a class="btn primary" href="{{ url_for('settings_page') }}">Settings</a>
+  <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+  <span class="pill">Academic Year: {{ college.academic_year }}</span>
+</nav>
+  </header>
+
+  <main class="container">
+    <section class="card" style="margin-bottom:14px;">
+      <h2 style="margin:0 0 10px 0;">Add Branch / Course</h2>
+      <div class="muted" style="margin-bottom:12px;">Branches & sections are <b>non-deletable</b>. Use Enable/Disable to hide unused items safely.</div>
+      <form action="{{ url_for('branches_add') }}" method="post" class="row" style="gap:10px;flex-wrap:wrap;align-items:end;">
+        <div style="min-width:220px;flex:1;">
+          <div class="label">Branch Code / Name</div>
+          <input class="input" name="name" placeholder="ECE" required />
+        </div>
+        <div style="min-width:260px;flex:2;">
+          <div class="label">Full Name (optional)</div>
+          <input class="input" name="full_name" placeholder="Electronics and Communication Engineering" />
+        </div>
+        <button class="btn primary" type="submit">Add Branch</button>
+      </form>
+    </section>
+
+    {% for b in branches %}
+      <section class="card" style="margin-bottom:14px;">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0;">{{ b.name }} {% if b.full_name %}<span class="muted" style="font-weight:400;">— {{ b.full_name }}</span>{% endif %}</h3>
+            <div class="muted small">Status: {% if b.active==1 %}<b>Active</b>{% else %}<b>Inactive</b>{% endif %}</div>
+          </div>
+          <form action="{{ url_for('branches_toggle') }}" method="post">
+            <input type="hidden" name="name" value="{{ b.name }}" />
+            {% if b.active==1 %}
+              <button class="btn danger" type="submit">Disable</button>
+            {% else %}
+              <button class="btn" type="submit">Enable</button>
+            {% endif %}
+          </form>
+        </div>
+
+        <div class="hr"></div>
+
+        <h4 style="margin:0 0 10px 0;">Sections</h4>
+        <form action="{{ url_for('sections_add') }}" method="post" class="row" style="gap:10px;align-items:end;flex-wrap:wrap;">
+          <input type="hidden" name="branch_name" value="{{ b.name }}" />
+          <div style="min-width:160px;">
+            <div class="label">Add Section</div>
+            <input class="input" name="section_name" placeholder="A" />
+          </div>
+          <button class="btn" type="submit">Add Section</button>
+        </form>
+
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          {% set secs = secs_by_branch.get(b.name, []) %}
+          {% if secs and secs|length>0 %}
+            {% for s in secs %}
+              <form action="{{ url_for('sections_toggle') }}" method="post" style="display:inline;">
+                <input type="hidden" name="branch_name" value="{{ b.name }}" />
+                <input type="hidden" name="section_name" value="{{ s.section_name }}" />
+                {% if s.active==1 %}
+                  <button class="btn btn-ghost" type="submit">{{ s.section_name }} ✓</button>
+                {% else %}
+                  <button class="btn btn-ghost danger" type="submit">{{ s.section_name }} (off)</button>
+                {% endif %}
+              </form>
+            {% endfor %}
+          {% else %}
+            <div class="muted">No sections added yet.</div>
+          {% endif %}
+        </div>
+      </section>
+    {% endfor %}
+  </main>
+</body>
+</html>
